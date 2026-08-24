@@ -1,0 +1,2315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DorkGenerator — Multi-Engine OSINT Dork Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0A0C10;
+    --surface:   #10131A;
+    --card:      #151923;
+    --border:    #232838;
+    --text:      #E6E9F0;
+    --muted:     #6E7791;
+
+    --google:  #4C8DFF;
+    --bing:    #A78BFA;
+    --ddg:     #FF8A4C;
+    --shodan:  #F7566E;
+    --github:  #34D399;
+    --social:  #FF5FA8;
+    --video:   #FF3B3B;
+
+    --mono: 'JetBrains Mono', monospace;
+    --display: 'Space Grotesk', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 42px 42px;
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 1.8rem; height: 54px;
+    background: rgba(10,12,16,0.9);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-logo {
+    display: flex; align-items: center; gap: 0.55rem;
+    font-family: var(--display); font-weight: 700; font-size: 1rem;
+    color: var(--text); letter-spacing: -0.01em;
+  }
+  .nav-logo .dot { color: var(--google); }
+  .nav-badge {
+    font-size: 0.62rem; font-weight: 600;
+    color: var(--shodan); border: 1px solid rgba(247,86,110,0.4);
+    background: rgba(247,86,110,0.08);
+    padding: 3px 8px; border-radius: 3px; letter-spacing: 0.1em;
+  }
+
+
+  /* ── EDITABLE DORK OUTPUT ── */
+.dork-editor {
+  width: 100%;
+  min-height: 48px;
+  resize: vertical;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--eng-color, var(--google));
+  font-family: var(--mono);
+  font-size: 0.83rem;
+  line-height: 1.7;
+  padding: 0;
+  margin: 0;
+  display: block;
+}
+
+.dork-editor::placeholder {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+.dork-editor:focus {
+  outline: none;
+}
+
+.output-box:focus-within {
+  border-color: var(--eng-color, var(--google));
+}
+
+.output-box .prompt {
+  display: inline-block;
+  vertical-align: top;
+  padding-top: 0;
+}
+
+.output-box.empty .dork-editor {
+  color: var(--muted);
+  font-style: italic;
+  font-size: 0.76rem;
+}
+
+  /* ── HERO ── */
+  .hero {
+    position: relative; z-index: 1;
+    padding: 3.4rem 1.6rem 2.2rem;
+    text-align: center;
+    max-width: 760px; margin: 0 auto;
+  }
+  .hero-eyebrow {
+    font-size: 0.7rem; font-weight: 600;
+    color: var(--muted); letter-spacing: 0.18em; text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+  .hero-eyebrow::before { content: '// '; color: var(--google); }
+  .hero h1 {
+    font-family: var(--display); font-weight: 700;
+    font-size: clamp(1.7rem, 4.4vw, 2.7rem);
+    line-height: 1.15; letter-spacing: -0.02em;
+    margin-bottom: 0.9rem;
+  }
+  .hero h1 em { font-style: normal; color: var(--google); }
+  .hero p {
+    font-size: 0.92rem; color: var(--muted); line-height: 1.65;
+    max-width: 480px; margin: 0 auto;
+  }
+
+  /* ── ENGINE TABS ── */
+  .engine-strip {
+    position: relative; z-index: 1;
+    display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center;
+    padding: 0 1.6rem 2rem;
+  }
+  .eng-btn {
+    display: flex; align-items: center; gap: 0.4rem;
+    padding: 0.42rem 0.9rem;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 6px; cursor: pointer;
+    font-family: var(--mono); font-size: 0.75rem; font-weight: 500;
+    color: var(--muted); transition: all 0.15s; white-space: nowrap;
+  }
+  .eng-btn:hover { border-color: var(--eng-color, var(--google)); color: var(--text); }
+  .eng-btn.active {
+    color: var(--text);
+    border-color: var(--eng-color, var(--google));
+    background: color-mix(in srgb, var(--eng-color, var(--google)) 12%, var(--card));
+  }
+  .eng-btn .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--eng-color); }
+
+  /* ── BUILDER PANEL ── */
+  .builder-wrap { position: relative; z-index: 1; max-width: 880px; margin: 0 auto; padding: 0 1.4rem 3rem; }
+  .builder-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+
+  .term-bar {
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: 0.65rem 1rem;
+    background: var(--card); border-bottom: 1px solid var(--border);
+  }
+  .term-dot { width: 9px; height: 9px; border-radius: 50%; }
+  .term-dot:nth-child(1) { background: #4C4F5A; }
+  .term-dot:nth-child(2) { background: #4C4F5A; }
+  .term-dot:nth-child(3) { background: #4C4F5A; }
+  .term-title { margin-left: 0.4rem; font-size: 0.7rem; color: var(--muted); }
+  .term-engine-label {
+    margin-left: auto; font-size: 0.66rem; padding: 2px 8px; border-radius: 3px;
+    font-weight: 700; letter-spacing: 0.08em;
+  }
+
+  .op-section { padding: 1.1rem 1.3rem 0; }
+  .op-section-label { font-size: 0.63rem; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 0.7rem; }
+  .op-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 0.55rem; margin-bottom: 1.1rem; }
+  .op-field { display: flex; flex-direction: column; gap: 0.28rem; }
+  .op-label { font-size: 0.67rem; color: var(--muted); display: flex; align-items: center; gap: 0.35rem; }
+  .op-label .op-key { font-weight: 700; }
+  .op-input, .op-select {
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--mono); font-size: 0.8rem;
+    padding: 0.42rem 0.65rem; border-radius: 5px; outline: none; width: 100%;
+    transition: border-color 0.15s;
+  }
+  .op-input::placeholder { color: var(--muted); opacity: 0.55; }
+  .op-input:focus, .op-select:focus { border-color: var(--eng-color, var(--google)); }
+  .op-check { display: flex; align-items: center; gap: 0.5rem; padding: 0.42rem 0; font-size: 0.78rem; color: var(--text); }
+  .op-check input { accent-color: var(--eng-color, var(--google)); width: 15px; height: 15px; }
+
+  .divider { height: 1px; background: var(--border); margin: 0 1.3rem; }
+
+  .output-section { padding: 1.1rem 1.3rem 1.3rem; }
+  .output-label { font-size: 0.63rem; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 0.55rem; display: flex; justify-content: space-between; }
+  .output-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    padding: 0.9rem 1rem; font-size: 0.83rem; line-height: 1.7;
+    color: var(--eng-color, var(--google)); min-height: 48px; word-break: break-all;
+  }
+  .output-box.empty { color: var(--muted); font-style: italic; font-size: 0.76rem; }
+  .output-box .prompt { color: var(--muted); user-select: none; }
+  .cursor {
+    display: inline-block; width: 7px; height: 1em; background: var(--eng-color, var(--google));
+    vertical-align: text-bottom; animation: blink 1.1s step-end infinite; margin-left: 2px;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  .action-row { display: flex; gap: 0.55rem; flex-wrap: wrap; margin-top: 0.9rem; }
+  .btn {
+    padding: 0.5rem 1.1rem; font-family: var(--mono); font-size: 0.76rem; font-weight: 600;
+    border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s;
+    display: flex; align-items: center; gap: 0.4rem;
+  }
+  .btn-primary { background: var(--eng-color, var(--google)); color: #0A0C10; }
+  .btn-primary:hover { filter: brightness(1.12); transform: translateY(-1px); }
+  .btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--eng-color, var(--google)); color: var(--eng-color, var(--google)); }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text); }
+
+  /* ── PRESETS ── */
+  .presets-section, .cheatsheet { position: relative; z-index: 1; max-width:  90%; margin: 0 auto; padding: 0 1.4rem 3rem; }
+  .section-title { font-family: var(--display); font-size: 0.95rem; font-weight: 700; margin-bottom: 0.25rem; }
+  .section-sub { font-size: 0.78rem; color: var(--muted); margin-bottom: 1.2rem; }
+  .preset-toolbar {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) minmax(170px, 240px);
+    gap: 0.65rem;
+    align-items: center;
+    margin-bottom: 0.85rem;
+  }
+  .preset-search,
+  .preset-platform {
+    width: 100%;
+    min-height: 40px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    border-radius: 6px;
+    outline: none;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .preset-search {
+    padding: 0.58rem 0.8rem;
+  }
+  .preset-platform {
+    padding: 0.58rem 0.7rem;
+    cursor: pointer;
+  }
+  .preset-search::placeholder { color: var(--muted); opacity: 0.65; }
+  .preset-search:focus,
+  .preset-platform:focus {
+    border-color: var(--google);
+    background: var(--bg);
+  }
+  .preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.65rem; }
+  .preset-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.9rem 1rem; cursor: pointer; transition: all 0.15s; }
+  .preset-card:hover { border-color: var(--pc-color, var(--google)); transform: translateY(-2px); }
+  .preset-card-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.45rem; }
+  .preset-icon { width: 26px; height: 26px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; }
+  .preset-name { font-size: 0.76rem; font-weight: 700; }
+  .preset-eng { margin-left: auto; font-size: 0.6rem; color: var(--muted); }
+  .preset-desc { font-size: 0.74rem; color: var(--muted); line-height: 1.5; }
+  .preset-dork { margin-top: 0.55rem; padding: 0.38rem 0.55rem; background: var(--bg); border-radius: 4px; font-size: 0.67rem; color: var(--pc-color, var(--google)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .preset-empty {
+    grid-column: 1 / -1;
+    padding: 1.1rem;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 0.76rem;
+    text-align: center;
+  }
+
+  /* ── CHEATSHEET ── */
+  .cs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0.9rem; }
+  .cs-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .cs-card-head { padding: 0.65rem 0.9rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 0.5rem; }
+  .cs-card-head .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .cs-engine-name { font-size: 0.75rem; font-weight: 700; }
+  .cs-rows { padding: 0.5rem 0; }
+  .cs-row { display: flex; align-items: baseline; gap: 0.65rem; padding: 0.32rem 0.9rem; }
+  .cs-row:hover { background: rgba(255,255,255,0.02); }
+  .cs-op { font-size: 0.7rem; font-weight: 700; white-space: nowrap; min-width: 100px; flex-shrink: 0; }
+  .cs-desc { font-size: 0.72rem; color: var(--muted); }
+
+  footer {
+    position: relative; z-index: 1; border-top: 1px solid var(--border);
+    padding: 1.3rem 1.8rem; display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 0.8rem;
+  }
+  .footer-brand { font-size: 0.72rem; color: var(--muted); }
+  .footer-brand span { color: var(--google); }
+  .footer-note { font-size: 0.68rem; color: var(--muted); opacity: 0.65; }
+
+  .toast {
+    position: fixed; bottom: 1.4rem; left: 50%; transform: translateX(-50%);
+    background: var(--github); color: #0A0C10; font-size: 0.76rem; font-weight: 700;
+    padding: 0.5rem 1.1rem; border-radius: 6px; opacity: 0; pointer-events: none;
+    transition: opacity 0.25s; z-index: 999; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 600px) {
+    .hero { padding: 2.4rem 1.1rem 1.6rem; }
+    .op-grid { grid-template-columns: 1fr; }
+    .preset-toolbar { grid-template-columns: 1fr; }
+    nav { padding: 0 1.1rem; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo"><span class="dot">&gt;_</span>&nbsp;DorkGenerator</div>
+  <span class="nav-badge">OSINT &amp; PENTEST TOOL</span>
+</nav>
+
+<section class="hero">
+  <div class="hero-eyebrow">Search Operator Generator</div>
+  <h1>Build <em>precise</em> dorks across every major engine and platform</h1>
+  <p>Compose Google, Bing, DuckDuckGo, Shodan, GitHub, social media and video-platform search operators visually, then launch or copy the query in one click.</p>
+</section>
+
+<div class="engine-strip" id="engineStrip"></div>
+
+<div class="builder-wrap">
+  <div class="builder-panel" id="builderPanel">
+    <div class="term-bar">
+      <div class="term-dot"></div><div class="term-dot"></div><div class="term-dot"></div>
+      <span class="term-title">dork-builder.sh</span>
+      <span class="term-engine-label" id="termLabel">GOOGLE</span>
+    </div>
+
+    <div id="fieldsContainer"></div>
+
+    <div class="divider"></div>
+
+    <div class="output-section">
+      <div class="output-label">
+        <span>// generated dork</span>
+        <span id="charCount" style="font-size:0.63rem;color:var(--muted)"></span>
+      </div>
+      <div class="output-box" id="outputBox">
+  <span class="prompt"></span>
+  <textarea
+    id="outputText"
+    class="dork-editor"
+    placeholder="Generated dork will appear here..."
+    spellcheck="false"
+    autocomplete="off"
+    oninput="manualDorkEdited()"
+  ></textarea>
+</div>
+      <div class="action-row">
+        <button class="btn btn-primary" onclick="launchSearch()">&#8981; Search Now</button>
+        <button class="btn btn-secondary" onclick="copyDork()">&#9083; Copy Dork</button>
+        <button class="btn btn-secondary" onclick="copyUrl()">&#128279; Copy URL</button>
+        <button class="btn btn-ghost" onclick="clearAll()">&#10005; Clear</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="presets-section">
+  <div class="section-title">Quick Presets</div>
+  <div class="section-sub">Click a preset to instantly populate the builder.</div>
+  <div class="preset-toolbar">
+    <input
+      class="preset-search"
+      id="presetSearch"
+      type="search"
+      placeholder="Search presets..."
+      oninput="renderPresets()"
+      autocomplete="off"
+      spellcheck="false"
+    />
+    <select class="preset-platform" id="presetPlatform" onchange="renderPresets()" aria-label="Filter presets by platform">
+      <option value="all">All platforms</option>
+    </select>
+  </div>
+  <div class="preset-grid" id="presetGrid"></div>
+</div>
+
+<div class="cheatsheet">
+  <div class="section-title">Operator Cheatsheet</div>
+  <div class="section-sub">Reference for supported operators per engine and platform.</div>
+  <div class="cs-grid" id="cheatGrid"></div>
+</div>
+
+<footer>
+  <div class="footer-brand">DorkGenerator — <span>multi-engine dork generator</span></div>
+  <div class="footer-note">For authorized OSINT research and penetration testing engagements only. Use responsibly.</div>
+</footer>
+
+<div class="toast" id="toast">Copied to clipboard!</div>
+
+<script>
+// ─── ENGINE DEFINITIONS ─────────────────────────────────────────────────────
+const ENGINES = {
+  google: {
+    label: 'GOOGLE', color: 'var(--google)', baseUrl: 'https://www.google.com/search?q=',
+    fields: [
+      { key: 'query',    type: 'text', op: '',          label: 'query',    ph: 'main search term' },
+      { key: 'site',     type: 'text', op: 'site:',      label: 'site:',    ph: 'example.com' },
+      { key: 'inurl',    type: 'text', op: 'inurl:',     label: 'inurl:',   ph: 'admin, login, .php' },
+      { key: 'intitle',  type: 'text', op: 'intitle:',   label: 'intitle:', ph: 'index of, admin panel' },
+      { key: 'intext',   type: 'text', op: 'intext:',    label: 'intext:',  ph: 'password, confidential' },
+      { key: 'filetype', type: 'text', op: 'filetype:',  label: 'filetype:',ph: 'pdf, xls, sql, env' },
+      { key: 'ext',      type: 'text', op: 'ext:',       label: 'ext:',     ph: 'log, bak, conf' },
+      { key: 'cache',    type: 'text', op: 'cache:',     label: 'cache:',   ph: 'target.com' },
+      { key: 'related',  type: 'text', op: 'related:',   label: 'related:', ph: 'target.com' },
+      { key: 'allinurl', type: 'text', op: 'allinurl:',  label: 'allinurl:',ph: 'admin panel login' },
+      { key: 'exclude',  type: 'text', op: '-',          label: '- exclude',ph: 'www, .edu' },
+      { key: 'exact',    type: 'text', op: '"',          label: '"exact"',  ph: 'powered by, index of /' },
+      { key: 'or',       type: 'text', op: 'OR',         label: 'OR',       ph: 'password | passwd' },
+      { key: 'numrange', type: 'text', op: '..',         label: 'N..N',     ph: '2020..2024' },
+    ]
+  },
+  bing: {
+    label: 'BING', color: 'var(--bing)', baseUrl: 'https://www.bing.com/search?q=',
+    fields: [
+      { key: 'query',    type: 'text', op: '',          label: 'query',    ph: 'main search term' },
+      { key: 'site',     type: 'text', op: 'site:',     label: 'site:',    ph: 'example.com' },
+      { key: 'inurl',    type: 'text', op: 'inurl:',    label: 'inurl:',   ph: 'login, admin' },
+      { key: 'intitle',  type: 'text', op: 'intitle:',  label: 'intitle:', ph: 'index of' },
+      { key: 'inbody',   type: 'text', op: 'inbody:',   label: 'inbody:',  ph: 'password, credentials' },
+      { key: 'filetype', type: 'text', op: 'filetype:', label: 'filetype:',ph: 'pdf, docx, xlsx' },
+      { key: 'ip',       type: 'text', op: 'ip:',       label: 'ip:',      ph: '192.168.1.1' },
+      { key: 'contains', type: 'text', op: 'contains:', label: 'contains:',ph: '.pdf, .zip' },
+      { key: 'language', type: 'text', op: 'language:', label: 'language:',ph: 'en, de, fr' },
+      { key: 'exclude',  type: 'text', op: '-',         label: '- exclude',ph: 'word to remove' },
+    ]
+  },
+  ddg: {
+    label: 'DUCKDUCKGO', color: 'var(--ddg)', baseUrl: 'https://duckduckgo.com/?q=',
+    fields: [
+      { key: 'query',    type: 'text', op: '',          label: 'query',    ph: 'main search term' },
+      { key: 'site',     type: 'text', op: 'site:',     label: 'site:',    ph: 'example.com' },
+      { key: 'inurl',    type: 'text', op: 'inurl:',    label: 'inurl:',   ph: 'admin, api' },
+      { key: 'intitle',  type: 'text', op: 'intitle:',  label: 'intitle:', ph: 'index of' },
+      { key: 'intext',   type: 'text', op: 'intext:',   label: 'intext:',  ph: 'password, key' },
+      { key: 'filetype', type: 'text', op: 'filetype:', label: 'filetype:',ph: 'pdf, csv, sql' },
+      { key: 'ext',      type: 'text', op: 'ext:',      label: 'ext:',     ph: 'env, bak, conf' },
+      { key: 'exact',    type: 'text', op: '"',         label: '"exact"',  ph: 'default password' },
+      { key: 'exclude',  type: 'text', op: '-',         label: '- exclude',ph: 'word to exclude' },
+    ]
+  },
+  shodan: {
+    label: 'SHODAN', color: 'var(--shodan)', baseUrl: 'https://www.shodan.io/search?query=',
+    fields: [
+      { key: 'query',      type: 'text', op: '',            label: 'banner',     ph: 'Apache, nginx, webcam' },
+      { key: 'hostname',   type: 'text', op: 'hostname:',    label: 'hostname:',  ph: 'example.com' },
+      { key: 'net',        type: 'text', op: 'net:',         label: 'net:',       ph: '216.58.0.0/16' },
+      { key: 'port',       type: 'text', op: 'port:',        label: 'port:',      ph: '22, 80, 3389, 8080' },
+      { key: 'country',    type: 'text', op: 'country:',     label: 'country:',   ph: 'IN, US, CN, DE' },
+      { key: 'city',       type: 'text', op: 'city:',        label: 'city:',      ph: 'Mumbai, London' },
+      { key: 'org',        type: 'text', op: 'org:',         label: 'org:',       ph: 'Amazon, Cloudflare' },
+      { key: 'os',         type: 'text', op: 'os:',          label: 'os:',        ph: 'Windows, Linux' },
+      { key: 'product',    type: 'text', op: 'product:',     label: 'product:',   ph: 'OpenSSH, Apache httpd' },
+      { key: 'version',    type: 'text', op: 'version:',     label: 'version:',   ph: '2.4.49, 7.4.0' },
+      { key: 'vuln',       type: 'text', op: 'vuln:',        label: 'vuln:',      ph: 'CVE-2021-44228' },
+      { key: 'http_title', type: 'text', op: 'http.title:',  label: 'http.title:',ph: 'admin, dashboard' },
+      { key: 'http_status',type: 'text', op: 'http.status:', label: 'http.status:',ph:'200, 401, 500' },
+      { key: 'asn',        type: 'text', op: 'asn:',         label: 'asn:',       ph: 'AS15169' },
+    ]
+  },
+  github: {
+    label: 'GITHUB', color: 'var(--github)', baseUrl: 'https://github.com/search?type=code&q=',
+    fields: [
+      { key: 'query',     type: 'text',     op: '',           label: 'code',       ph: 'api_key, secret, password' },
+      { key: 'repo',      type: 'text',     op: 'repo:',      label: 'repo:',      ph: 'owner/reponame' },
+      { key: 'user',      type: 'text',     op: 'user:',      label: 'user:',      ph: 'username or org' },
+      { key: 'path',      type: 'text',     op: 'path:',      label: 'path:',      ph: '.env, config.yml' },
+      { key: 'extension', type: 'text',     op: 'extension:', label: 'extension:', ph: 'env, pem, key, yaml' },
+      { key: 'language',  type: 'text',     op: 'language:',  label: 'language:',  ph: 'python, javascript' },
+      { key: 'filename',  type: 'text',     op: 'filename:',  label: 'filename:',  ph: '.env, wp-config.php' },
+      { key: 'in_file',   type: 'checkbox', opValue: 'in:file', label: 'in:file — search file contents' },
+    ]
+  },
+  social: {
+    label: 'SOCIAL MEDIA', color: 'var(--social)', baseUrl: 'https://www.google.com/search?q=',
+    fields: [
+      { key: 'platform', type: 'select', op: 'site:', label: 'platform',
+        options: [
+          { value: '', label: 'any / custom' },
+          { value: 'x.com', label: 'X / Twitter' },
+          { value: 'linkedin.com', label: 'LinkedIn' },
+          { value: 'facebook.com', label: 'Facebook' },
+          { value: 'instagram.com', label: 'Instagram' },
+          { value: 'reddit.com', label: 'Reddit' },
+          { value: 'tiktok.com', label: 'TikTok' },
+          { value: 't.me', label: 'Telegram' },
+          { value: 'pastebin.com', label: 'Pastebin' },
+        ] },
+      { key: 'customsite', type: 'text', op: 'site:', label: 'custom site:', ph: 'used if platform = custom' },
+      { key: 'username',  type: 'text', op: 'inurl:', label: 'inurl:',   ph: 'username or profile slug' },
+      { key: 'intitle',   type: 'text', op: 'intitle:', label: 'intitle:', ph: 'profile, page, company' },
+      { key: 'hashtag',   type: 'text', op: '',       label: 'hashtag',  ph: '#conference2024' },
+      { key: 'keyword',   type: 'text', op: '',       label: 'keyword',  ph: 'company name, role, topic' },
+      { key: 'exact',     type: 'text', op: '"',      label: '"exact"',  ph: 'exact bio or post phrase' },
+      { key: 'exclude',   type: 'text', op: '-',      label: '- exclude',ph: 'fanpage, parody' },
+    ]
+  },
+  video: {
+    label: 'VIDEO PLATFORMS', color: 'var(--video)', baseUrl: 'https://www.google.com/search?q=',
+    fields: [
+      { key: 'platform', type: 'select', op: 'site:', label: 'platform',
+        options: [
+          { value: 'youtube.com', label: 'YouTube' },
+          { value: 'vimeo.com', label: 'Vimeo' },
+          { value: 'dailymotion.com', label: 'Dailymotion' },
+          { value: 'twitch.tv', label: 'Twitch' },
+        ] },
+      { key: 'watch',    type: 'checkbox', opValue: 'inurl:watch', label: 'restrict to inurl:watch (YouTube)' },
+      { key: 'intitle',  type: 'text', op: 'intitle:', label: 'intitle:', ph: 'video title keyword' },
+      { key: 'intext',   type: 'text', op: 'intext:',  label: 'intext:',  ph: 'channel / creator name' },
+      { key: 'keyword',  type: 'text', op: '',         label: 'keyword',  ph: 'topic keyword' },
+      { key: 'exact',    type: 'text', op: '"',        label: '"exact"',  ph: 'exact title phrase' },
+      { key: 'exclude',  type: 'text', op: '-',        label: '- exclude',ph: 'reaction, short' },
+    ]
+  },
+};
+
+const ENGINE_ORDER = ['google','bing','ddg','shodan','github','social','video'];
+
+// ─── PRESETS ────────────────────────────────────────────────────────────────
+const PRESETS = [
+  { name: 'Login Pages', engine: 'google', icon: '\u{1F510}', color: 'var(--google)',
+    desc: 'Exposed login panels on a target domain.',
+    fields: { site: 'example.com', intitle: 'login admin', inurl: 'login' } },
+  { name: 'Exposed .env', engine: 'google', icon: '\u{1F4C4}', color: 'var(--google)',
+    desc: 'Environment files leaking secrets.',
+    fields: { inurl: '.env', intext: 'DB_PASSWORD' } },
+  { name: 'SQL Dumps', engine: 'google', icon: '\u{1F5C4}', color: 'var(--google)',
+    desc: 'Publicly indexed SQL database files.',
+    fields: { filetype: 'sql', intext: 'INSERT INTO' } },
+  { name: 'Open S3 Buckets', engine: 'google', icon: '\u{1FAA3}', color: 'var(--google)',
+    desc: 'Publicly accessible Amazon S3 storage.',
+    fields: { intitle: 'index of', inurl: 's3.amazonaws.com' } },
+  { name: 'Directory Listing', engine: 'bing', icon: '\u{1F4C2}', color: 'var(--bing)',
+    desc: 'Open directory listings via Bing.',
+    fields: { intitle: 'index of', inbody: 'parent directory' } },
+  { name: 'Backup Files', engine: 'ddg', icon: '\u{1F4BE}', color: 'var(--ddg)',
+    desc: 'Database backups left in web roots.',
+    fields: { ext: 'bak', inurl: 'backup db' } },
+  { name: 'Open Cameras', engine: 'shodan', icon: '\u{1F4F7}', color: 'var(--shodan)',
+    desc: 'Network cameras with default credentials.',
+    fields: { query: 'webcam', http_title: 'camera' } },
+  { name: 'RDP Exposed', engine: 'shodan', icon: '\u{1F5A5}', color: 'var(--shodan)',
+    desc: 'Hosts with Remote Desktop exposed.',
+    fields: { port: '3389', os: 'Windows' } },
+  { name: 'API Keys in Code', engine: 'github', icon: '\u{1F511}', color: 'var(--github)',
+    desc: 'Leaked API keys committed to repos.',
+    fields: { query: 'api_key', extension: 'env' } },
+  { name: 'Private Keys', engine: 'github', icon: '\u{1F5DD}', color: 'var(--github)',
+    desc: 'RSA / SSH private keys in repositories.',
+    fields: { query: 'BEGIN RSA PRIVATE KEY', extension: 'pem' } },
+  { name: 'LinkedIn Employees', engine: 'social', icon: '\u{1F454}', color: 'var(--social)',
+    desc: 'Find employees of a company by title.',
+    fields: { platform: 'linkedin.com', keyword: 'at Acme Corp' } },
+  { name: 'Telegram Leak Search', engine: 'social', icon: '\u{1F4E1}', color: 'var(--social)',
+    desc: 'Search public Telegram channels for a term.',
+    fields: { platform: 't.me', keyword: 'leaked database' } },
+  { name: 'X Bio Search', engine: 'social', icon: '\u{1F426}', color: 'var(--social)',
+    desc: 'Find profiles by bio keyword or hashtag.',
+    fields: { platform: 'x.com', hashtag: '#opentowork' } },
+  { name: 'YouTube Tutorials', engine: 'video', icon: '\u{25B6}', color: 'var(--video)',
+    desc: 'Titled tutorials on a specific topic.',
+    fields: { platform: 'youtube.com', intitle: 'full course tutorial' } },
+    {
+    name: 'Full Site Index',
+    engine: 'google',
+    icon: '🌐',
+    color: 'var(--google)',
+    desc: 'Find indexed pages belonging to the authorized target domain.',
+    fields: {
+      site: 'example.com'
+    }
+  },
+
+  {
+    name: 'Exclude WWW Subdomain',
+    engine: 'google',
+    icon: '🔎',
+    color: 'var(--google)',
+    desc: 'Find indexed pages while excluding the www subdomain.',
+    fields: {
+      site: 'example.com',
+      exclude: 'www'
+    }
+  },
+
+  {
+    name: 'Subdomain Discovery',
+    engine: 'google',
+    icon: '🕸️',
+    color: 'var(--google)',
+    desc: 'Discover indexed subdomains associated with the authorized domain.',
+    fields: {
+      site: '*.example.com'
+    }
+  },
+
+  {
+    name: 'Cached Snapshot',
+    engine: 'google',
+    icon: '💾',
+    color: 'var(--google)',
+    desc: 'Locate cached information for the target domain.',
+    fields: {
+      cache: 'example.com'
+    }
+  },
+
+  {
+    name: 'Related Sites',
+    engine: 'google',
+    icon: '🔗',
+    color: 'var(--google)',
+    desc: 'Find websites related to the authorized target.',
+    fields: {
+      related: 'example.com'
+    }
+  },
+
+  {
+    name: 'Indexed Metadata',
+    engine: 'google',
+    icon: 'ℹ️',
+    color: 'var(--google)',
+    desc: 'View indexed information and metadata associated with the target.',
+    fields: {
+      info: 'example.com'
+    }
+  },
+
+  {
+    name: 'PDF Documents',
+    engine: 'google',
+    icon: '📄',
+    color: 'var(--google)',
+    desc: 'Find PDF documents indexed from the authorized domain.',
+    fields: {
+      site: 'example.com',
+      filetype: 'pdf'
+    }
+  },
+
+  {
+    name: 'Office Documents',
+    engine: 'google',
+    icon: '📁',
+    color: 'var(--google)',
+    desc: 'Find indexed Microsoft Office documents on the target domain.',
+    fields: {
+      site: 'example.com',
+      filetype: 'doc docx xls xlsx ppt pptx'
+    }
+  },
+
+  {
+    name: 'Staff & Team Pages',
+    engine: 'google',
+    icon: '👥',
+    color: 'var(--google)',
+    desc: 'Locate publicly indexed staff and team pages.',
+    fields: {
+      site: 'example.com',
+      intitle: 'staff our team'
+    }
+  },
+
+
+  // ================================
+  // B. EXPOSED FILES & DIRECTORIES
+  // ================================
+
+  {
+    name: 'Open Directory Listing',
+    engine: 'google',
+    icon: '📂',
+    color: 'var(--google)',
+    desc: 'Find publicly indexed directory listings on the target.',
+    fields: {
+      site: 'example.com',
+      intitle: 'index of /'
+    }
+  },
+
+  {
+    name: 'Parent Directory Listing',
+    engine: 'google',
+    icon: '📁',
+    color: 'var(--google)',
+    desc: 'Locate directory listings containing parent directory references.',
+    fields: {
+      site: 'example.com',
+      intitle: 'index of',
+      intext: 'parent directory'
+    }
+  },
+
+  {
+    name: 'Log Files',
+    engine: 'google',
+    icon: '📜',
+    color: 'var(--google)',
+    desc: 'Find indexed log files exposed by the authorized domain.',
+    fields: {
+      site: 'example.com',
+      filetype: 'log'
+    }
+  },
+
+  {
+    name: 'XML Files',
+    engine: 'google',
+    icon: '🗂️',
+    color: 'var(--google)',
+    desc: 'Find publicly indexed XML configuration or data files.',
+    fields: {
+      site: 'example.com',
+      filetype: 'xml'
+    }
+  },
+
+  {
+    name: 'Configuration Files',
+    engine: 'google',
+    icon: '⚙️',
+    color: 'var(--google)',
+    desc: 'Search for indexed configuration files such as CONF and CNF.',
+    fields: {
+      site: 'example.com',
+      filetype: 'conf cnf'
+    }
+  },
+
+  {
+    name: 'Backup Files',
+    engine: 'google',
+    icon: '💿',
+    color: 'var(--google)',
+    desc: 'Locate potentially exposed backup files indexed by search engines.',
+    fields: {
+      site: 'example.com',
+      filetype: 'bak old backup'
+    }
+  },
+
+  {
+    name: 'Internal Notes',
+    engine: 'google',
+    icon: '📝',
+    color: 'var(--google)',
+    desc: 'Find indexed text files containing internal-use references.',
+    fields: {
+      site: 'example.com',
+      filetype: 'txt',
+      intext: 'internal use only'
+    }
+  },
+
+  {
+    name: 'Git Repository Exposure',
+    engine: 'google',
+    icon: '🔧',
+    color: 'var(--google)',
+    desc: 'Identify publicly indexed .git directory listings.',
+    fields: {
+      site: 'example.com',
+      inurl: '.git',
+      intitle: 'index of'
+    }
+  },
+
+  {
+    name: 'SVN Repository Exposure',
+    engine: 'google',
+    icon: '📦',
+    color: 'var(--google)',
+    desc: 'Locate publicly indexed SVN repository paths.',
+    fields: {
+      site: 'example.com',
+      inurl: '.svn'
+    }
+  },
+
+
+  // ================================
+  // C. LOGIN / ADMIN PANEL DISCOVERY
+  // ================================
+
+  {
+    name: 'Login Pages',
+    engine: 'google',
+    icon: '🔐',
+    color: 'var(--google)',
+    desc: 'Find exposed login pages on the authorized target domain.',
+    fields: {
+      site: 'example.com',
+      inurl: 'login'
+    }
+  },
+
+  {
+    name: 'Admin Panels',
+    engine: 'google',
+    icon: '🛡️',
+    color: 'var(--google)',
+    desc: 'Locate publicly indexed administrative panels.',
+    fields: {
+      site: 'example.com',
+      inurl: 'admin'
+    }
+  },
+
+  {
+    name: 'Login Admin Pages',
+    engine: 'google',
+    icon: '🔑',
+    color: 'var(--google)',
+    desc: 'Search for pages containing login and admin indicators.',
+    fields: {
+      site: 'example.com',
+      intitle: 'login admin'
+    }
+  },
+
+  {
+    name: 'WordPress Login',
+    engine: 'google',
+    icon: '📝',
+    color: 'var(--google)',
+    desc: 'Find indexed WordPress administrative login endpoints.',
+    fields: {
+      site: 'example.com',
+      inurl: 'wp-admin wp-login.php'
+    }
+  },
+
+  {
+    name: 'phpMyAdmin',
+    engine: 'google',
+    icon: '🗄️',
+    color: 'var(--google)',
+    desc: 'Locate publicly indexed phpMyAdmin interfaces.',
+    fields: {
+      site: 'example.com',
+      inurl: 'phpmyadmin'
+    }
+  },
+
+  {
+    name: 'cPanel & Webmail',
+    engine: 'google',
+    icon: '🖥️',
+    color: 'var(--google)',
+    desc: 'Search for indexed hosting and webmail panels.',
+    fields: {
+      site: 'example.com',
+      inurl: 'cpanel webmail'
+    }
+  },
+
+  {
+    name: 'VPN / Remote Desktop',
+    engine: 'google',
+    icon: '🌐',
+    color: 'var(--google)',
+    desc: 'Locate publicly indexed VPN or remote desktop portals.',
+    fields: {
+      site: 'example.com',
+      intitle: 'remote desktop vpn login'
+    }
+  },
+
+
+  // ================================
+  // D. DATABASE & BACKUP EXPOSURE
+  // ================================
+
+  {
+    name: 'SQL Dump Files',
+    engine: 'google',
+    icon: '🗃️',
+    color: 'var(--google)',
+    desc: 'Find indexed SQL dump files containing database statements.',
+    fields: {
+      site: 'example.com',
+      filetype: 'sql',
+      intext: 'insert into'
+    }
+  },
+
+  {
+    name: 'SQL Password Fields',
+    engine: 'google',
+    icon: '🔐',
+    color: 'var(--google)',
+    desc: 'Search indexed SQL files for password-related fields.',
+    fields: {
+      site: 'example.com',
+      ext: 'sql',
+      intext: 'password'
+    }
+  },
+
+  {
+    name: 'Microsoft Access Databases',
+    engine: 'google',
+    icon: '🗄️',
+    color: 'var(--google)',
+    desc: 'Find indexed Microsoft Access database files.',
+    fields: {
+      site: 'example.com',
+      filetype: 'mdb accdb'
+    }
+  },
+
+  {
+    name: 'dBASE Database Files',
+    engine: 'google',
+    icon: '💾',
+    color: 'var(--google)',
+    desc: 'Search for indexed dBASE database files.',
+    fields: {
+      site: 'example.com',
+      filetype: 'dbf'
+    }
+  },
+
+  {
+    name: 'Database Backup Directory',
+    engine: 'google',
+    icon: '📦',
+    color: 'var(--google)',
+    desc: 'Find directory listings containing database or backup files.',
+    fields: {
+      site: 'example.com',
+      intitle: 'index of',
+      filetype: 'sql bak'
+    }
+  },
+
+
+  // ================================
+  // E. CONFIGURATION & CREDENTIAL LEAKS
+  // ================================
+
+  {
+    name: 'Environment Files',
+    engine: 'google',
+    icon: '🔒',
+    color: 'var(--google)',
+    desc: 'Find indexed environment configuration files containing database settings.',
+    fields: {
+      site: 'example.com',
+      filetype: 'env',
+      intext: 'DB_PASSWORD'
+    }
+  },
+
+  {
+    name: 'YAML Password Configuration',
+    engine: 'google',
+    icon: '⚙️',
+    color: 'var(--google)',
+    desc: 'Search indexed YAML files for password-related configuration.',
+    fields: {
+      site: 'example.com',
+      filetype: 'yml',
+      intext: 'password'
+    }
+  },
+
+  {
+    name: 'JSON API Keys',
+    engine: 'google',
+    icon: '🔑',
+    color: 'var(--google)',
+    desc: 'Find indexed JSON files containing API-key references.',
+    fields: {
+      site: 'example.com',
+      filetype: 'json',
+      intext: 'api_key'
+    }
+  },
+
+  {
+    name: 'PHP Configuration',
+    engine: 'google',
+    icon: '🐘',
+    color: 'var(--google)',
+    desc: 'Locate indexed PHP configuration files containing database settings.',
+    fields: {
+      site: 'example.com',
+      inurl: 'config.php',
+      intext: 'DB_PASSWORD'
+    }
+  },
+
+  {
+    name: 'Private Keys & Certificates',
+    engine: 'google',
+    icon: '🔐',
+    color: 'var(--google)',
+    desc: 'Search for indexed certificate and key-related files.',
+    fields: {
+      site: 'example.com',
+      filetype: 'pem key ppk'
+    }
+  },
+
+  {
+    name: 'AWS Credential References',
+    engine: 'google',
+    icon: '☁️',
+    color: 'var(--google)',
+    desc: 'Find indexed files containing AWS credential references.',
+    fields: {
+      site: 'example.com',
+      filetype: 'txt',
+      intext: 'aws_secret_access_key'
+    }
+  },
+
+  {
+    name: 'htpasswd Exposure',
+    engine: 'google',
+    icon: '🔑',
+    color: 'var(--google)',
+    desc: 'Search for publicly indexed htpasswd files.',
+    fields: {
+      site: 'example.com',
+      inurl: '.htpasswd'
+    }
+  },
+
+
+  // ================================
+  // F. ERROR MESSAGES & ENDPOINTS
+  // ================================
+
+  {
+    name: 'SQL Error Messages',
+    engine: 'google',
+    icon: '⚠️',
+    color: 'var(--google)',
+    desc: 'Find indexed pages exposing SQL syntax error messages.',
+    fields: {
+      site: 'example.com',
+      intext: 'sql syntax near'
+    }
+  },
+
+  {
+    name: 'PHP MySQL Warnings',
+    engine: 'google',
+    icon: '🐘',
+    color: 'var(--google)',
+    desc: 'Search for indexed PHP/MySQL connection warnings.',
+    fields: {
+      site: 'example.com',
+      intext: 'Warning: mysql_connect()'
+    }
+  },
+
+  {
+    name: 'Fatal PHP Errors',
+    engine: 'google',
+    icon: '💥',
+    color: 'var(--google)',
+    desc: 'Find indexed PHP fatal-error messages and line references.',
+    fields: {
+      site: 'example.com',
+      intext: 'Fatal error on line'
+    }
+  },
+
+  {
+    name: 'Parameterized PHP URLs',
+    engine: 'google',
+    icon: '🔗',
+    color: 'var(--google)',
+    desc: 'Locate indexed PHP endpoints using an id parameter.',
+    fields: {
+      site: 'example.com',
+      inurl: '.php?id='
+    }
+  },
+
+  {
+    name: 'Stack Trace Disclosure',
+    engine: 'google',
+    icon: '🐞',
+    color: 'var(--google)',
+    desc: 'Search indexed pages for exposed application stack traces.',
+    fields: {
+      site: 'example.com',
+      intext: 'stack trace at line'
+    }
+  },
+
+
+  // ================================
+  // G. CAMERAS / IoT INTERFACES
+  // ================================
+
+  {
+    name: 'WebcamXP Interface',
+    engine: 'google',
+    icon: '📹',
+    color: 'var(--google)',
+    desc: 'Search for indexed webcamXP interfaces.',
+    fields: {
+      intitle: 'webcamXP',
+      inurl: '8080'
+    }
+  },
+
+  {
+    name: 'AXIS Camera Live View',
+    engine: 'google',
+    icon: '📷',
+    color: 'var(--google)',
+    desc: 'Locate indexed AXIS network camera live-view interfaces.',
+    fields: {
+      intitle: 'Live View / - AXIS'
+    }
+  },
+
+  {
+    name: 'IP Camera View',
+    engine: 'google',
+    icon: '🎥',
+    color: 'var(--google)',
+    desc: 'Search for indexed generic IP camera view pages.',
+    fields: {
+      inurl: '/view/index.shtml'
+    }
+  },
+
+  {
+    name: 'HP LaserJet Interface',
+    engine: 'google',
+    icon: '🖨️',
+    color: 'var(--google)',
+    desc: 'Locate indexed HP LaserJet printer web interfaces.',
+    fields: {
+      intitle: 'HP LaserJet',
+      inurl: 'SSI/'
+    }
+  },
+
+  {
+    name: 'Router Login',
+    engine: 'google',
+    icon: '📡',
+    color: 'var(--google)',
+    desc: 'Search for indexed router login interfaces.',
+    fields: {
+      intitle: 'router login',
+      inurl: 'setup'
+    }
+  },
+  {
+  name: 'Bing Site Search',
+  engine: 'bing',
+  icon: '🔎',
+  color: 'var(--bing)',
+  desc: 'Search indexed pages from the authorized target domain.',
+  fields: {
+    site: 'example.com'
+  }
+},
+
+{
+  name: 'Bing Filetype Search',
+  engine: 'bing',
+  icon: '📄',
+  color: 'var(--bing)',
+  desc: 'Find specific document types indexed from the target domain.',
+  fields: {
+    site: 'example.com',
+    filetype: 'pdf'
+  }
+},
+
+{
+  name: 'Bing IP Hosted Sites',
+  engine: 'bing',
+  icon: '🌐',
+  color: 'var(--bing)',
+  desc: 'Discover domains and sites hosted on a specified IP address.',
+  fields: {
+    ip: '203.0.113.10'
+  }
+},
+
+{
+  name: 'Bing Content Filetype',
+  engine: 'bing',
+  icon: '📁',
+  color: 'var(--bing)',
+  desc: 'Search for pages containing a specific file type and keyword.',
+  fields: {
+    contains: 'docx',
+    keyword: 'annual report'
+  }
+},
+
+{
+  name: 'Bing Index Directory',
+  engine: 'bing',
+  icon: '📂',
+  color: 'var(--bing)',
+  desc: 'Find indexed directory listing pages on the authorized domain.',
+  fields: {
+    intitle: 'index of',
+    site: 'example.com'
+  }
+},
+
+{
+  name: 'Bing Admin URLs',
+  engine: 'bing',
+  icon: '🔐',
+  color: 'var(--bing)',
+  desc: 'Search for indexed administrative URL paths.',
+  fields: {
+    inurl: 'admin',
+    site: 'example.com'
+  }
+},
+
+{
+  name: 'Bing Confidential Content',
+  engine: 'bing',
+  icon: '🔒',
+  color: 'var(--bing)',
+  desc: 'Find indexed pages containing an exact confidential phrase.',
+  fields: {
+    site: 'example.com',
+    intext: 'confidential'
+  }
+},
+
+{
+  name: 'Bing Linked Domain Discovery',
+  engine: 'bing',
+  icon: '🔗',
+  color: 'var(--bing)',
+  desc: 'Discover domains linking from the authorized target domain.',
+  fields: {
+    linkfromdomain: 'example.com'
+  }
+},
+
+// ============================================
+// GITHUB / CODE SEARCH DORKS
+// ============================================
+
+{
+  name: 'GitHub Environment Files',
+  engine: 'github',
+  icon: '🔐',
+  color: 'var(--github)',
+  desc: 'Find publicly indexed environment files within an authorized organization.',
+  fields: {
+    org: 'target-org',
+    filename: '.env'
+  }
+},
+
+{
+  name: 'GitHub Password Strings',
+  engine: 'github',
+  icon: '🔑',
+  color: 'var(--github)',
+  desc: 'Search public code within an authorized organization for password-related strings.',
+  fields: {
+    org: 'target-org',
+    query: '"password"'
+  }
+},
+
+{
+  name: 'GitHub SSH Key Files',
+  engine: 'github',
+  icon: '🗝️',
+  color: 'var(--github)',
+  desc: 'Locate publicly indexed SSH private-key filenames for authorized research.',
+  fields: {
+    filename: 'id_rsa'
+  }
+},
+
+{
+  name: 'GitHub SQL Dumps',
+  engine: 'github',
+  icon: '🗄️',
+  color: 'var(--github)',
+  desc: 'Search public code for SQL files containing INSERT statements.',
+  fields: {
+    extension: 'sql',
+    query: '"INSERT INTO"'
+  }
+},
+
+{
+  name: 'GitHub Python API Key References',
+  engine: 'github',
+  icon: '🐍',
+  color: 'var(--github)',
+  desc: 'Search public Python code for API-key references.',
+  fields: {
+    query: '"api_key"',
+    language: 'python'
+  }
+},
+
+{
+  name: 'GitHub AWS Credential References',
+  engine: 'github',
+  icon: '☁️',
+  color: 'var(--github)',
+  desc: 'Search public code for AWS credential-related strings.',
+  fields: {
+    query: '"AKIA" "aws_secret_access_key"'
+  }
+},
+
+{
+  name: 'GitHub Slack Webhook References',
+  engine: 'github',
+  icon: '💬',
+  color: 'var(--github)',
+  desc: 'Search public code for Slack webhook URL references.',
+  fields: {
+    query: '"hooks.slack.com/services"'
+  }
+},
+
+{
+  name: 'GitHub Target Configuration',
+  engine: 'github',
+  icon: '⚙️',
+  color: 'var(--github)',
+  desc: 'Search public configuration files referencing an authorized target domain.',
+  fields: {
+    query: '"target-domain.com"',
+    filename: 'config'
+  }
+},
+
+
+// ============================================
+// FACEBOOK
+// ============================================
+
+{
+  name: 'Facebook Target Mentions',
+  engine: 'social',
+  icon: '📘',
+  color: 'var(--social)',
+  desc: 'Find public Facebook content mentioning an authorized target domain.',
+  fields: {
+    site: 'facebook.com',
+    query: '"target-domain"'
+  }
+},
+
+{
+  name: 'Facebook Profile Search',
+  engine: 'social',
+  icon: '👤',
+  color: 'var(--social)',
+  desc: 'Find public Facebook profile pages by name.',
+  fields: {
+    site: 'facebook.com',
+    intitle: 'Profile',
+    query: '"John Doe"'
+  }
+},
+
+{
+  name: 'Facebook Public Groups',
+  engine: 'social',
+  icon: '👥',
+  color: 'var(--social)',
+  desc: 'Find public Facebook groups related to a research keyword.',
+  fields: {
+    site: 'facebook.com/groups',
+    query: '"keyword"'
+  }
+},
+
+{
+  name: 'Facebook Company Pages',
+  engine: 'social',
+  icon: '🏢',
+  color: 'var(--social)',
+  desc: 'Find public Facebook pages associated with a company name.',
+  fields: {
+    site: 'facebook.com',
+    query: '"Company Name"',
+    intitle: 'Page'
+  }
+},
+
+
+// ============================================
+// LINKEDIN
+// ============================================
+
+{
+  name: 'LinkedIn Employee Profiles',
+  engine: 'social',
+  icon: '💼',
+  color: 'var(--social)',
+  desc: 'Find public LinkedIn profiles associated with a company.',
+  fields: {
+    site: 'linkedin.com/in',
+    query: '"Company Name"'
+  }
+},
+
+{
+  name: 'LinkedIn Company Page',
+  engine: 'social',
+  icon: '🏢',
+  color: 'var(--social)',
+  desc: 'Find the public LinkedIn company page for an organization.',
+  fields: {
+    site: 'linkedin.com/company',
+    query: '"Company Name"'
+  }
+},
+
+{
+  name: 'LinkedIn Role + Company',
+  engine: 'social',
+  icon: '👔',
+  color: 'var(--social)',
+  desc: 'Find public employee profiles matching a role and company.',
+  fields: {
+    site: 'linkedin.com/in',
+    query: '"Company Name" "IT Manager"'
+  }
+},
+
+{
+  name: 'LinkedIn Email References',
+  engine: 'social',
+  icon: '📧',
+  color: 'var(--social)',
+  desc: 'Find publicly indexed posts containing an organization email domain.',
+  fields: {
+    site: 'linkedin.com',
+    query: '"Company Name" "@companyname.com"'
+  }
+},
+
+
+// ============================================
+// INSTAGRAM
+// ============================================
+
+{
+  name: 'Instagram Profile Search',
+  engine: 'social',
+  icon: '📸',
+  color: 'var(--social)',
+  desc: 'Find public Instagram profiles related to a keyword.',
+  fields: {
+    site: 'instagram.com',
+    query: '"keyword"'
+  }
+},
+
+{
+  name: 'Instagram Location Content',
+  engine: 'social',
+  icon: '📍',
+  color: 'var(--social)',
+  desc: 'Find publicly indexed Instagram location pages.',
+  fields: {
+    site: 'instagram.com/explore/locations',
+    query: '"City Name"'
+  }
+},
+
+{
+  name: 'Instagram Hashtag Discovery',
+  engine: 'social',
+  icon: '#️⃣',
+  color: 'var(--social)',
+  desc: 'Find publicly indexed Instagram hashtag pages.',
+  fields: {
+    site: 'instagram.com/explore/tags',
+    query: 'keyword'
+  }
+},
+
+
+// ============================================
+// X / TWITTER
+// ============================================
+
+{
+  name: 'X Domain Mentions',
+  engine: 'social',
+  icon: '𝕏',
+  color: 'var(--social)',
+  desc: 'Find public X posts mentioning an authorized domain or brand.',
+  fields: {
+    site: 'x.com',
+    query: '"target-domain.com"'
+  }
+},
+
+{
+  name: 'X Handle Discovery',
+  engine: 'social',
+  icon: '👤',
+  color: 'var(--social)',
+  desc: 'Find public X pages associated with a name.',
+  fields: {
+    site: 'x.com',
+    intitle: 'Name',
+    query: '"bio"'
+  }
+},
+
+{
+  name: 'X Date-Bounded Mentions',
+  engine: 'social',
+  icon: '📅',
+  color: 'var(--social)',
+  desc: 'Search public X content within a specified date range.',
+  fields: {
+    site: 'x.com',
+    query: '"keyword" since:2025-01-01 until:2026-01-01'
+  }
+},
+
+
+// ============================================
+// TIKTOK
+// ============================================
+
+{
+  name: 'TikTok Brand Search',
+  engine: 'social',
+  icon: '🎵',
+  color: 'var(--social)',
+  desc: 'Find public TikTok content related to a keyword or brand.',
+  fields: {
+    site: 'tiktok.com',
+    query: '"keyword"'
+  }
+},
+
+{
+  name: 'TikTok Video Search',
+  engine: 'social',
+  icon: '🎬',
+  color: 'var(--social)',
+  desc: 'Find public TikTok video pages related to a topic.',
+  fields: {
+    site: 'tiktok.com/@',
+    query: '"keyword"'
+  }
+},
+
+
+// ============================================
+// FORUM & COMMUNITY
+// ============================================
+
+{
+  name: 'Reddit Keyword Search',
+  engine: 'social',
+  icon: '🤖',
+  color: 'var(--social)',
+  desc: 'Find public Reddit discussions mentioning a keyword.',
+  fields: {
+    site: 'reddit.com',
+    query: '"keyword"'
+  }
+},
+
+{
+  name: 'Generic Forum Search',
+  engine: 'google',
+  icon: '💬',
+  color: 'var(--google)',
+  desc: 'Find publicly indexed forum pages related to a keyword.',
+  fields: {
+    inurl: 'forum',
+    query: '"keyword"'
+  }
+},
+
+{
+  name: 'vBulletin Forums',
+  engine: 'google',
+  icon: '🗣️',
+  color: 'var(--google)',
+  desc: 'Find publicly indexed vBulletin-powered forums discussing a keyword.',
+  fields: {
+    intext: '"Powered by vBulletin"',
+    query: '"keyword"'
+  }
+},
+
+{
+  name: 'phpBB Forums',
+  engine: 'google',
+  icon: '💬',
+  color: 'var(--google)',
+  desc: 'Find publicly indexed phpBB-powered forums related to a keyword.',
+  fields: {
+    intext: '"Powered by phpBB"',
+    query: '"keyword"'
+  }
+},
+
+{
+  name: 'Discourse Forums',
+  engine: 'google',
+  icon: '🗨️',
+  color: 'var(--google)',
+  desc: 'Find publicly indexed Discourse-powered communities related to a keyword.',
+  fields: {
+    intext: '"Powered by Discourse"',
+    query: '"keyword"'
+  }
+},
+
+{
+  name: 'Forum Member Search',
+  engine: 'google',
+  icon: '👤',
+  color: 'var(--google)',
+  desc: 'Find publicly indexed forum member pages by username.',
+  fields: {
+    inurl: 'member.php',
+    query: '"username"'
+  }
+},
+
+{
+  name: 'Pastebin Keyword Search',
+  engine: 'google',
+  icon: '📋',
+  color: 'var(--google)',
+  desc: 'Find publicly indexed Pastebin pages mentioning a keyword.',
+  fields: {
+    site: 'pastebin.com',
+    query: '"keyword"'
+  }
+},
+{
+  name: 'YouTube Keyword Search',
+  engine: 'video',
+  icon: '▶️',
+  color: 'var(--video)',
+  desc: 'Find public YouTube videos mentioning a keyword.',
+  fields: {
+    site: 'youtube.com',
+    query: '"keyword"'
+  }
+},
+
+{
+  name: 'YouTube Title Search',
+  engine: 'video',
+  icon: '🎬',
+  color: 'var(--video)',
+  desc: 'Find public YouTube videos with a keyword in the title.',
+  fields: {
+    site: 'youtube.com',
+    intitle: '"keyword"'
+  }
+},
+
+{
+  name: 'YouTube Channel Discovery',
+  engine: 'video',
+  icon: '📺',
+  color: 'var(--video)',
+  desc: 'Find public YouTube channels associated with a company.',
+  fields: {
+    site: 'youtube.com/channel',
+    query: '"Company Name"'
+  }
+},
+
+{
+  name: 'YouTube Contact Information',
+  engine: 'video',
+  icon: '📧',
+  color: 'var(--video)',
+  desc: 'Find public YouTube pages containing contact information.',
+  fields: {
+    site: 'youtube.com',
+    intext: '"contact us at"'
+  }
+},
+
+{
+  name: 'YouTube Playlists',
+  engine: 'video',
+  icon: '📋',
+  color: 'var(--video)',
+  desc: 'Find public YouTube playlists related to a topic.',
+  fields: {
+    site: 'youtube.com/playlist',
+    query: '"keyword"'
+  }
+},
+{
+  name: 'Vimeo Keyword Search',
+  engine: 'video',
+  icon: '🎥',
+  color: 'var(--video)',
+  desc: 'Find public Vimeo videos mentioning a keyword.',
+  fields: {
+    site: 'vimeo.com',
+    query: '"keyword"'
+  }
+},
+{
+  name: 'Vimeo User Discovery',
+  engine: 'video',
+  icon: '👤',
+  color: 'var(--video)',
+  desc: 'Find public Vimeo users associated with a company.',
+  fields: {
+    site: 'vimeo.com/user',
+    query: '"Company Name"'
+  }
+},
+
+{
+  name: 'Vimeo Showcase Search',
+  engine: 'video',
+  icon: '🖼️',
+  color: 'var(--video)',
+  desc: 'Find public Vimeo showcase and portfolio pages.',
+  fields: {
+    site: 'vimeo.com/showcase',
+    query: '"keyword"'
+  }
+},
+
+
+// ============================================
+// SHODAN
+// ============================================
+
+{
+  name: 'Shodan Organization Assets',
+  engine: 'shodan',
+  icon: '🛰️',
+  color: 'var(--shodan)',
+  desc: 'Find publicly indexed assets associated with an authorized organization.',
+  fields: {
+    org: '"Target Organization"'
+  }
+},
+
+{
+  name: 'Shodan Hostname Search',
+  engine: 'shodan',
+  icon: '🌐',
+  color: 'var(--shodan)',
+  desc: 'Search indexed internet-facing assets by authorized hostname or domain.',
+  fields: {
+    hostname: 'target-domain.com'
+  }
+},
+
+{
+  name: 'Shodan SSH India',
+  engine: 'shodan',
+  icon: '🇮🇳',
+  color: 'var(--shodan)',
+  desc: 'Find indexed hosts exposing port 22 within India.',
+  fields: {
+    port: '22',
+    country: '"IN"'
+  }
+},
+
+{
+  name: 'Shodan Apache Host',
+  engine: 'shodan',
+  icon: '🖥️',
+  color: 'var(--shodan)',
+  desc: 'Search indexed Apache HTTP Server assets for an authorized hostname.',
+  fields: {
+    product: '"Apache httpd"',
+    hostname: 'target-domain.com'
+  }
+},
+
+{
+  name: 'Shodan SSL Domain',
+  engine: 'shodan',
+  icon: '🔐',
+  color: 'var(--shodan)',
+  desc: 'Search indexed SSL certificate information associated with a domain.',
+  fields: {
+    ssl: 'target-domain.com'
+  }
+},
+
+{ name: 'Site Search', engine: 'ddg', icon: '\u{1F986}', color: 'var(--ddg)',
+  desc: 'Search all indexed pages from a target domain.',
+  fields: { site: 'example.com' } },
+
+{ name: 'PDF Documents', engine: 'ddg', icon: '\u{1F4C4}', color: 'var(--ddg)',
+  desc: 'Find PDF files on a target domain.',
+  fields: { site: 'example.com', filetype: 'pdf' } },
+
+{ name: 'Office Documents', engine: 'ddg', icon: '\u{1F4D1}', color: 'var(--ddg)',
+  desc: 'Locate Office documents on a target domain.',
+  fields: { site: 'example.com', filetype: 'docx' } },
+
+{ name: 'Directory Listings', engine: 'ddg', icon: '\u{1F4C2}', color: 'var(--ddg)',
+  desc: 'Find publicly indexed directory listings.',
+  fields: { site: 'example.com', intitle: 'index of' } },
+
+{ name: 'Login Pages', engine: 'ddg', icon: '\u{1F510}', color: 'var(--ddg)',
+  desc: 'Discover login portals on a target domain.',
+  fields: { site: 'example.com', inurl: 'login' } },
+
+{ name: 'Admin Panels', engine: 'ddg', icon: '\u{2699}', color: 'var(--ddg)',
+  desc: 'Locate administrative interfaces.',
+  fields: { site: 'example.com', inurl: 'admin' } },
+
+{ name: 'Backup Files', engine: 'ddg', icon: '\u{1F4BE}', color: 'var(--ddg)',
+  desc: 'Find backup files left on web servers.',
+  fields: { site: 'example.com', ext: 'bak' } },
+
+{ name: 'Configuration Files', engine: 'ddg', icon: '\u{1F527}', color: 'var(--ddg)',
+  desc: 'Locate configuration files on a target domain.',
+  fields: { site: 'example.com', filetype: 'conf' } },
+
+{ name: 'Git Exposure', engine: 'ddg', icon: '\u{1F5C3}', color: 'var(--ddg)',
+  desc: 'Check for exposed Git repository directories.',
+  fields: { site: 'example.com', inurl: '.git' } },
+
+{ name: 'Exclude Blog', engine: 'ddg', icon: '\u{1F6AB}', color: 'var(--ddg)',
+  desc: 'Search a domain while excluding blog content.',
+  fields: { site: 'example.com', exclude: 'blog' } },
+
+{ name: 'Region Search', engine: 'ddg', icon: '\u{1F30D}', color: 'var(--ddg)',
+  desc: 'Search using a specific regional index.',
+  fields: { site: 'example.com', region: 'in-en' } }
+
+];
+
+// ─── CHEATSHEET DATA ────────────────────────────────────────────────────────
+const CHEATSHEET = {
+  google: { color: 'var(--google)', ops: [
+    ['site:example.com', 'Restrict to domain'], ['inurl:admin', 'URL contains string'],
+    ['intitle:"index of"', 'Title contains string'], ['intext:password', 'Body contains string'],
+    ['filetype:pdf', 'Specific file type'], ['"exact phrase"', 'Exact match'],
+    ['-word', 'Exclude term'], ['2020..2024', 'Number range'], ['OR / |', 'Boolean OR'],
+  ]},
+  bing: { color: 'var(--bing)', ops: [
+    ['site:example.com', 'Restrict to domain'], ['inurl:login', 'URL contains'],
+    ['inbody:password', 'Body contains'], ['ip:1.2.3.4', 'Specific IP address'],
+    ['language:en', 'Result language'],
+  ]},
+  ddg: { color: 'var(--ddg)', ops: [
+    ['site:example.com', 'Restrict to domain'], ['filetype:csv', 'File type'],
+    ['ext:env', 'Extension'], ['"exact phrase"', 'Exact match'], ['-exclude', 'Remove from results'],
+  ]},
+  shodan: { color: 'var(--shodan)', ops: [
+    ['hostname:example.com', 'Hostname filter'], ['port:22', 'Open port'],
+    ['country:IN', 'Country code'], ['os:Linux', 'Operating system'],
+    ['product:Apache', 'Software product'], ['vuln:CVE-2021-44228', 'Known CVE'],
+  ]},
+  github: { color: 'var(--github)', ops: [
+    ['repo:owner/name', 'Specific repository'], ['user:username', 'By user or org'],
+    ['path:.env', 'File path match'], ['extension:pem', 'File extension'],
+    ['filename:.env', 'Exact filename'], ['in:file', 'Search file content'],
+  ]},
+  social: { color: 'var(--social)', ops: [
+    ['site:linkedin.com', 'Restrict to a platform'], ['inurl:username', 'Profile URL contains'],
+    ['"exact bio text"', 'Exact phrase in bio/post'], ['#hashtag', 'Hashtag search'],
+    ['-fanpage', 'Exclude fan/parody pages'],
+  ]},
+  video: { color: 'var(--video)', ops: [
+    ['site:youtube.com', 'Restrict to a video platform'], ['inurl:watch', 'Video watch pages only'],
+    ['intitle:tutorial', 'Title contains keyword'], ['"exact title"', 'Exact phrase match'],
+    ['-reaction', 'Exclude keyword'],
+  ]},
+};
+
+// ─── STATE ──────────────────────────────────────────────────────────────────
+let currentEngine = 'google';
+let manualDorkMode = false;
+
+// ─── RENDER ENGINE TABS ─────────────────────────────────────────────────────
+function renderEngineTabs() {
+  const strip = document.getElementById('engineStrip');
+  strip.innerHTML = ENGINE_ORDER.map(key => {
+    const eng = ENGINES[key];
+    return `<button class="eng-btn${key===currentEngine?' active':''}" style="--eng-color:${eng.color}" data-engine="${key}" onclick="setEngine('${key}')">
+      <span class="dot"></span>${eng.label}
+    </button>`;
+  }).join('');
+}
+
+// ─── RENDER FIELDS ──────────────────────────────────────────────────────────
+function renderFields() {
+  const eng = ENGINES[currentEngine];
+  const container = document.getElementById('fieldsContainer');
+
+  let html = '<div class="op-section"><div class="op-section-label">// operators</div><div class="op-grid">';
+
+  eng.fields.forEach(f => {
+    if (f.type === 'select') {
+      html += `<div class="op-field">
+        <label class="op-label"><span class="op-key" style="color:${eng.color}">${f.label}</span></label>
+        <select class="op-select" id="field_${f.key}" onchange="manualDorkMode=false; buildDork()">
+          ${f.options.map(o => `<option value="${o.value}">${o.label}</option>`).join('')}
+        </select>
+      </div>`;
+    } else if (f.type === 'checkbox') {
+      html += `<div class="op-field">
+        <label class="op-check"><input type="checkbox" id="field_${f.key}" onchange="manualDorkMode=false; buildDork()"> ${f.label}</label>
+      </div>`;
+    } else {
+      html += `<div class="op-field">
+        <label class="op-label">
+          <span class="op-key" style="color:${eng.color}">${f.op || 'query'}</span>
+          <span>${f.label !== f.op ? f.label : ''}</span>
+        </label>
+        <input class="op-input" id="field_${f.key}" type="text" placeholder="${f.ph||''}" oninput="manualDorkMode=false; buildDork()" autocomplete="off" spellcheck="false"/>
+      </div>`;
+    }
+  });
+
+  html += '</div></div>';
+  container.innerHTML = html;
+}
+
+// ─── BUILD DORK ─────────────────────────────────────────────────────────────
+function buildDork() {
+
+  // If the user manually edited the dork,
+  // don't overwrite their changes.
+  if (manualDorkMode) return;
+
+  const eng = ENGINES[currentEngine];
+  let parts = [];
+
+  eng.fields.forEach(f => {
+    const el = document.getElementById('field_' + f.key);
+    if (!el) return;
+
+    if (f.type === 'checkbox') {
+      if (el.checked) parts.push(f.opValue);
+      return;
+    }
+
+    const val = el.value.trim();
+    if (!val) return;
+
+    if (f.op === '') {
+      parts.push(val);
+
+    } else if (f.op === '"') {
+      parts.push(`"${val}"`);
+
+    } else if (f.op === '-') {
+      val.split(/[\s,]+/)
+        .filter(Boolean)
+        .forEach(w => parts.push(`-${w}`));
+
+    } else if (f.op === 'OR') {
+      const terms = val
+        .split(/[|,]+/)
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      parts.push(
+        terms.length > 1
+          ? '(' + terms.join(' OR ') + ')'
+          : val
+      );
+
+    } else {
+      parts.push(`${f.op}${val}`);
+    }
+  });
+
+  const dork = parts.join(' ');
+
+  const outEl = document.getElementById('outputText');
+  const boxEl = document.getElementById('outputBox');
+  const countEl = document.getElementById('charCount');
+
+  outEl.value = dork;
+
+  if (dork) {
+    boxEl.classList.remove('empty');
+    countEl.textContent = dork.length + ' chars';
+  } else {
+    boxEl.classList.add('empty');
+    countEl.textContent = '';
+  }
+}
+
+function manualDorkEdited() {
+
+  const outEl = document.getElementById('outputText');
+  const boxEl = document.getElementById('outputBox');
+  const countEl = document.getElementById('charCount');
+
+  manualDorkMode = true;
+
+  const value = outEl.value.trim();
+
+  if (value) {
+    boxEl.classList.remove('empty');
+    countEl.textContent = value.length + ' chars';
+  } else {
+    boxEl.classList.add('empty');
+    countEl.textContent = '';
+  }
+}
+
+/*
+  const eng = ENGINES[currentEngine];
+  let parts = [];
+
+  eng.fields.forEach(f => {
+    const el = document.getElementById('field_' + f.key);
+    if (!el) return;
+
+    if (f.type === 'checkbox') {
+      if (el.checked) parts.push(f.opValue);
+      return;
+    }
+
+    const val = el.value.trim();
+    if (!val) return;
+
+    if (f.op === '') {
+      parts.push(val);
+    } else if (f.op === '"') {
+      parts.push(`"${val}"`);
+    } else if (f.op === '-') {
+      val.split(/[\s,]+/).filter(Boolean).forEach(w => parts.push(`-${w}`));
+    } else if (f.op === 'OR') {
+      const terms = val.split(/[|,]+/).map(s => s.trim()).filter(Boolean);
+      parts.push(terms.length > 1 ? '(' + terms.join(' OR ') + ')' : val);
+    } else {
+      parts.push(`${f.op}${val}`);
+    }
+  });
+
+  const dork = parts.join(' ');
+  const outEl = document.getElementById('outputText');
+  const boxEl = document.getElementById('outputBox');
+  const countEl = document.getElementById('charCount');
+
+  if (dork) {
+    outEl.textContent = dork;
+    boxEl.classList.remove('empty');
+    countEl.textContent = dork.length + ' chars';
+  } else {
+    outEl.textContent = '';
+    boxEl.classList.add('empty');
+    countEl.textContent = '';
+  }
+
+
+// ─── SET ENGINE ─────────────────────────────────────────────────────────────
+*/
+function setEngine(key) {
+  currentEngine = key;
+  document.querySelectorAll('.eng-btn').forEach(b => b.classList.toggle('active', b.dataset.engine === key));
+
+  const eng = ENGINES[key];
+  document.getElementById('builderPanel').style.setProperty('--eng-color', eng.color);
+  const lbl = document.getElementById('termLabel');
+  lbl.textContent = eng.label;
+  lbl.style.background = `color-mix(in srgb, ${eng.color} 15%, transparent)`;
+  lbl.style.color = eng.color;
+
+  renderFields();
+  buildDork();
+}
+
+// ─── ACTIONS ────────────────────────────────────────────────────────────────
+function getDork() {
+  const output = document.getElementById('outputText');
+
+  if (!output) return '';
+
+  // Textarea
+  if (typeof output.value === 'string') {
+    return output.value.trim();
+  }
+
+  // Fallback for old span/div
+  return output.textContent.trim();
+}
+function getFullUrl() { return ENGINES[currentEngine].baseUrl + encodeURIComponent(getDork()); }
+
+function launchSearch() {
+
+  let dork = getDork();
+
+  // If output is empty, generate it from the operator fields
+  if (!dork) {
+    manualDorkMode = false;
+    buildDork();
+    dork = getDork();
+  }
+
+  if (!dork) {
+    showToast('Enter at least one search operator');
+    return;
+  }
+
+  window.open(getFullUrl(), '_blank');
+}
+
+function copyDork() {
+  const dork = getDork();
+  if (!dork) { showToast('Nothing to copy'); return; }
+  navigator.clipboard.writeText(dork).then(() => showToast('Dork copied to clipboard'));
+}
+
+function copyUrl() {
+  const dork = getDork();
+  if (!dork) { showToast('Nothing to copy'); return; }
+  navigator.clipboard.writeText(getFullUrl()).then(() => showToast('Search URL copied'));
+}
+
+function clearAll() {
+
+  // Return to automatic generation mode
+  manualDorkMode = false;
+
+  document.querySelectorAll('.op-input, .op-select').forEach(i => {
+    i.value = i.tagName === 'SELECT'
+      ? i.options[0].value
+      : '';
+  });
+
+  document.querySelectorAll('.op-check input').forEach(i => {
+    i.checked = false;
+  });
+
+  buildDork();
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ─── PRESETS ────────────────────────────────────────────────────────────────
+function normalizePresetFields(preset) {
+  const fields = { ...preset.fields };
+
+  if (preset.engine === 'social') {
+    if (fields.site && !fields.platform && !fields.customsite) {
+      const platformOptions = ENGINES.social.fields
+        .find(f => f.key === 'platform')
+        .options
+        .map(o => o.value)
+        .filter(Boolean);
+
+      if (platformOptions.includes(fields.site)) {
+        fields.platform = fields.site;
+      } else {
+        fields.platform = '';
+        fields.customsite = fields.site;
+      }
+    }
+
+    if (fields.query && !fields.keyword) {
+      fields.keyword = fields.query;
+    }
+
+    delete fields.site;
+    delete fields.query;
+  }
+
+  return fields;
+}
+
+function getPresetPreview(preset) {
+  const fields = normalizePresetFields(preset);
+
+  return Object.entries(fields).filter(([, v]) => String(v).trim()).map(([k, v]) => {
+    const f = ENGINES[preset.engine].fields.find(f => f.key === k);
+    return f ? `${f.op}${v}` : v;
+  }).join(' ');
+}
+
+function renderPresetPlatformOptions() {
+  const select = document.getElementById('presetPlatform');
+  select.innerHTML = '<option value="all">All platforms</option>' + ENGINE_ORDER.map(key => {
+    return `<option value="${key}">${ENGINES[key].label}</option>`;
+  }).join('');
+}
+
+function renderPresets() {
+  const grid = document.getElementById('presetGrid');
+  const search = (document.getElementById('presetSearch')?.value || '').trim().toLowerCase();
+  const platform = document.getElementById('presetPlatform')?.value || 'all';
+
+  const matches = PRESETS
+    .map((p, i) => ({ ...p, originalIndex: i, preview: getPresetPreview(p) }))
+    .filter(p => {
+      const platformMatch = platform === 'all' || p.engine === platform;
+      const searchable = [
+        p.name,
+        p.desc,
+        p.preview,
+        ENGINES[p.engine].label
+      ].join(' ').toLowerCase();
+
+      return platformMatch && (!search || searchable.includes(search));
+    });
+
+  if (!matches.length) {
+    grid.innerHTML = '<div class="preset-empty">No presets match your search.</div>';
+    return;
+  }
+
+  grid.innerHTML = matches.map(p => {
+    return `<div class="preset-card" style="--pc-color:${p.color}" onclick="applyPreset(${p.originalIndex})">
+      <div class="preset-card-header">
+        <div class="preset-icon" style="background:color-mix(in srgb, ${p.color} 18%, transparent)">${p.icon}</div>
+        <span class="preset-name">${p.name}</span>
+        <span class="preset-eng">${ENGINES[p.engine].label}</span>
+      </div>
+      <div class="preset-desc">${p.desc}</div>
+      <div class="preset-dork">${p.preview}</div>
+    </div>`;
+  }).join('');
+}
+
+function applyPreset(i) {
+  const p = PRESETS[i];
+  const fields = normalizePresetFields(p);
+
+  manualDorkMode = false;
+  setEngine(p.engine);
+  Object.entries(fields).forEach(([key, val]) => {
+    const el = document.getElementById('field_' + key);
+    if (!el) return;
+    if (el.tagName === 'SELECT') el.value = val;
+    else el.value = val;
+  });
+  buildDork();
+  document.querySelector('.builder-wrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// ─── CHEATSHEET ─────────────────────────────────────────────────────────────
+function renderCheatsheet() {
+  const grid = document.getElementById('cheatGrid');
+  grid.innerHTML = ENGINE_ORDER.map(key => {
+    const data = CHEATSHEET[key];
+    return `<div class="cs-card">
+      <div class="cs-card-head">
+        <div class="dot" style="background:${data.color}"></div>
+        <span class="cs-engine-name" style="color:${data.color}">${ENGINES[key].label}</span>
+      </div>
+      <div class="cs-rows">
+        ${data.ops.map(([op, desc]) => `
+          <div class="cs-row">
+            <span class="cs-op" style="color:${data.color}">${op}</span>
+            <span class="cs-desc">${desc}</span>
+          </div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ─── INIT ───────────────────────────────────────────────────────────────────
+renderEngineTabs();
+setEngine('google');
+renderPresetPlatformOptions();
+renderPresets();
+renderCheatsheet();
+</script>
+</body>
+</html>
