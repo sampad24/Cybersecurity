@@ -15,6 +15,6 @@ This repository documents my hands-on experience in identifying, analyzing, and 
 ---
 
 ## 📫 Contact & Profiles
-* **LinkedIn:** [Your LinkedIn Profile](https://www.linkedin.com/in/sampad-mukherjee-b64a35383/)
-* **TryHackMe :** [https://tryhackme.com/p/LateNightHunter?utm_campaign=social_share&utm_medium=social&utm_content=profile&cardVersion=99c59a40bbfe&utm_source=copy&share_date=2026-11-29&sharerId=6894bd4c4468692950010f1e]
+* **LinkedIn:** [Sampad Mukherjee](https://www.linkedin.com/in/sampad-mukherjee-b64a35383/)
+* **TryHackMe :** [LateNightHunter](https://tryhackme.com/p/LateNightHunter?utm_campaign=social_share&utm_medium=social&utm_content=profile&cardVersion=99c59a40bbfe&utm_source=copy&share_date=2026-11-29&sharerId=6894bd4c4468692950010f1e)
 * **Email:** sampadmukherjee3@gmail.com
